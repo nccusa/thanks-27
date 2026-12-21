@@ -304,8 +304,15 @@
     const tLand = tN + run;
     if (num) cues.push([tN, 'count', '.big .n', run]);
     cues.push([tLand, 'stamp', { big: true }], [tLand, 'shake', 1], [tLand, 'burst', '.big .n', ['var(--fg)', 'var(--hi)']]);
+    // 「畫個圈」：數字落地之後，用筆在數字外面畫一圈
+    const ring = lay === 'ring';
+    if (ring) cues.push([tLand + 300, 'pen', { len: 0.9 }]);
+    const ringSvg = ring
+      ? `<svg class="ring wipe" viewBox="0 0 100 100" preserveAspectRatio="none" style="--t:${tLand + 300}ms;--d:900ms;width:${Math.round(fs * numEms(value)) + 48}px;height:${Math.round(fs * 0.8) + 44}px" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M58 7 C 16 3, 3 38, 10 62 C 19 92, 84 98, 96 60 C 104 30, 82 6, 44 11"/></svg>`
+      : '';
     const big = `
       <div class="big${stack ? ' stack' : ''}" data-f="value">
+        ${ringSvg}
         <span class="n u" style="--t:${tN}ms;--rt:${tLand}ms;font-size:${fs}px"${num ? ` data-to="${value}"` : ''}>${ov(num ? cnt(value) : fmt(value))}</span>
         <span class="unit sp" ${at(tLand)}>${esc(s.unit)}</span>
       </div>`;
@@ -574,6 +581,30 @@
         </div>`,
       };
     }
+    if (lay === 'poster') {
+      // 直排海報：標題直排在右邊，一行一行落下來；內文小小的在左下
+      const lines = title.split('\n').filter(Boolean).slice(0, 3);
+      if (!lines.length) lines.push(' ');
+      const maxLen = Math.max(1, ...lines.map((l) => [...l].length));
+      const fs = Math.max(22, Math.min(62, Math.floor(420 / (maxLen * 1.06)), Math.floor(236 / (lines.length * 1.15))));
+      let t = 500;
+      const lns = lines.map((l) => { const h = `<span class="ln" ${at(t, '--d:1100ms')}>${esc(l) || '&nbsp;'}</span>`; cues.push([t + 80, 'ink']); t += 850; return h; }).join('');
+      cues.push([450, 'chime']);
+      const tText = t + 300;
+      cues.push([tText - 100, 'pen', { len: 0.4 }]);
+      return {
+        cues,
+        end: tText + 1200,
+        dur: tText + Math.max(5200, [...title, ...text].length * 120),
+        html: `
+        <div class="pad">
+          ${kick}
+          <h2 class="vp" data-f="title" style="font-size:${fs}px">${lns}</h2>
+          <i class="bar vbar wipe" ${at(tText - 150, '--d:.5s')}></i>
+          ${text ? `<p class="vtx a" data-f="text" ${at(tText)}>${br(text)}</p>` : ''}
+        </div>`,
+      };
+    }
     if (lay === 'center') {
       const fs = fitBlock(title, 44, 22, 300, 260, 1.34);
       let t = 600;
@@ -763,6 +794,7 @@
     gate.setAttribute('role', 'button');
     gate.setAttribute('aria-label', '拆開信封');
     gate.innerHTML = `
+      <i class="g-glow"></i>
       <div class="g-top"><span>${esc(SITE.org)}</span><span class="d">${esc(SITE.year)}</span></div>
       <div class="g-sem"><span class="n">${esc(SITE.semester)}</span><small>這學期，給</small></div>
       <div class="env">
@@ -821,12 +853,16 @@
     const flap = gate.querySelector('.e-flap');
     const letterEl = gate.querySelector('.e-letter');
     const pocket = gate.querySelector('.e-pocket');
-    Sound.play('peel');
-    seal.classList.add('off');
-    later(220, () => { flap.classList.add('open'); Sound.play('whoosh', { len: 0.45, vel: 0.15 }); });
-    later(500, () => { flap.style.zIndex = '1'; }); // 掀過一半，蓋子換到信紙後面
-    later(760, () => { letterEl.classList.add('out'); Sound.play('slide'); });
-    later(1500, () => {
+    const env = gate.querySelector('.env');
+    // 先按下去（信封縮一下、後面亮起來），章才撕開
+    env.classList.add('press');
+    Sound.play('tick', { soft: true });
+    later(260, () => { Sound.play('peel'); seal.classList.add('off'); });
+    later(520, () => { flap.classList.add('open'); Sound.play('whoosh', { len: 0.5, vel: 0.15 }); });
+    later(800, () => { flap.style.zIndex = '1'; }); // 掀過一半，蓋子換到信紙後面
+    later(1060, () => { letterEl.classList.add('out'); Sound.play('slide'); });
+    later(1560, () => { letterEl.classList.add('shine'); Sound.play('chime'); }); // 一道光掃過信紙
+    later(2000, () => {
       // 信紙放大到整個畫面，接著就是封面（同樣的米色紙）
       const d = deck.getBoundingClientRect();
       const r = letterEl.getBoundingClientRect();
@@ -838,11 +874,13 @@
       letterEl.style.transform = `translate(${W / 2 - cx}px, ${H / 2 - cy - 118}px) scale(${s})`;
       pocket.classList.add('drop');
       flap.classList.add('drop');
+      Sound.play('stamp', { big: true });
+      shake(0.8);
       Sound.play('sparkle');
       Sound.startMusic();
       confetti('pop');
     });
-    later(2250, done);
+    later(2800, done);
   }
 
   /* ---------- 縮放：每頁以 360px 寬排版，高度跟著螢幕比例 ---------- */
