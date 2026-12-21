@@ -339,6 +339,7 @@ const PAGE = "\u003c!doctype html>\n\u003chtml lang=\"zh-Hant-TW\">\n\u003chead>
     throw new Error(last);
   }
   function fail(title, text) {
+    $('#app').style.display = 'block';
     $('#app').innerHTML = `<div class="empty"><h2>${esc(title)}</h2><p>${esc(text)}</p></div>`;
   }
   if (!key) return fail('這個連結不完整', '請跟會長拿後台的連結，整串複製，# 後面的字也要。');
