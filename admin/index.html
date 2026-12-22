@@ -388,7 +388,10 @@ function renderList() {
     return true;
   });
   const groups = new Map();
-  const key = (l) => `${l.unit || ''}\u0001${l.person ? 0 : 1}\u0001${l.title || ''}`;
+  // 處室照學校的順序排；同一處室裡先排組，組裡先人、再整組的
+  const DEPT_ORDER = ['校長室', '副校長室', '秘書處', '教務處', '學務處', '總務處', '國合處', '電算中心', '圖書館', '永續發展辦公室', '性別平等教育委員會', '傳播學院', '（通用版）', '（測試）'];
+  const dk = (d) => { const i = DEPT_ORDER.indexOf(d || ''); return String(i < 0 ? 50 : i).padStart(2, '0'); };
+  const key = (l) => `${dk(l.dept)}\u0001${l.unit || ''}\u0001${l.person ? 0 : 1}\u0001${l.title || ''}`;
   rows.sort((a, b) => key(a).localeCompare(key(b), 'zh-Hant'));
   for (const l of rows) {
     const g = l.dept || '（沒填處室）';
@@ -403,7 +406,7 @@ function renderList() {
       <button class="item${cur && cur.id === l.id ? ' on' : ''}" data-id="${esc(l.id)}">
         <b>${esc(l.title || l.unit || '（沒有稱呼）')}</b>
         <span class="pill ${STATUS_CLS[l.status] || 's0'}">${esc(l.status)}</span>
-        <small>${esc([l.unit, l.person ? `${l.person}${l.role || ''}` : (l.dept && l.dept !== '（通用版）' ? '整組的' : '')].filter(Boolean).join('｜')) || '&nbsp;'}</small>
+        <small>${esc([l.unit, l.person ? (l.role && !String(l.title || '').includes(l.role) ? l.role : '') : (l.dept && l.dept !== '（通用版）' ? '整組的' : '')].filter(Boolean).join('｜')) || '&nbsp;'}</small>
       </button>`).join('')}`).join('');
   $$('.item', el).forEach((b) => b.addEventListener('click', () => openLetter(b.dataset.id)));
 }
