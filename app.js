@@ -679,9 +679,9 @@
           <p class="rc-t a" ${at(550)}>${br(p.title || `這學期跟${U.title || '您'}一起`)}</p>
           <ul class="rc-rows" data-f="items">${rows}</ul>
           <div class="rc-sum a" data-f="sumText" ${at(tSum)}><span>${esc(p.sumText || (allNum ? '合計' : '合計'))}</span><b><span class="n" data-to="${total}">${cnt(total)}</span>${esc(allNum ? (p.unit || '次') : '件')}</b></div>
-          <div class="rc-pay a" ${at(tSum + 700)}><span>應付</span><b>${esc(p.pay || '謝謝，再多也不夠')}</b></div>
+          <div class="rc-pay a" ${at(tSum + 700)}><span>備註</span><b>${esc(p.pay || '這些我們都記著')}</b></div>
           <i class="rc-bar wipe" ${at(tSum + 900, '--d:.6s')}></i>
-          <p class="rc-f a" data-f="foot" ${at(tSum + 1100)}>${br(p.foot || `${esc(SITE.year)}.12　謝謝惠顧，下學期見`)}</p>
+          <p class="rc-f a" data-f="foot" ${at(tSum + 1100)}>${br(p.foot || `${esc(SITE.year)}.12　謝謝，下學期見`)}</p>
           <div class="sticker s-hot rc-stamp" data-f="stamp" style="--r:-14deg;--t:${tStamp}ms">${br(p.stamp || '已收到\n心意')}</div>
         </div>
       </div>`,
@@ -1300,6 +1300,7 @@
       el.dataset.ixDone = '1';
       clearTimeout(ixTimer);
       box.classList.add('done');
+      if (!auto) restartBar(7000); // 自己刮開的，給 7 秒慢慢看
       if (auto) Sound.play('peel');
       Sound.play('stamp', { big: true });
       shake(0.6);
@@ -1337,9 +1338,17 @@
       try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 無所謂 */ }
       rub(e);
       e.stopPropagation();
+      holding = true; // 刮的時候進度條停著，不會刮到一半被翻頁
+      syncPause();
     });
     cv.addEventListener('pointermove', (e) => { if (on && !done) rub(e); });
-    const up = () => { if (on) { on = false; measure(); } };
+    cv.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    const up = () => {
+      if (!on) return;
+      on = false;
+      if (holding) { holding = false; syncPause(); }
+      measure();
+    };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     // 沒人刮，7 秒後自己揭開（自動翻頁才不會卡住）
@@ -1354,6 +1363,7 @@
       card.classList.add('flipped');
       el.dataset.ixDone = '1';
       clearTimeout(ixTimer);
+      if (!auto) restartBar(7000);
       Sound.play('whoosh', { len: 0.5, vel: 0.2 });
       later(520, () => { Sound.play('chime'); if (!auto) Sound.play('sparkle'); });
     };
@@ -1451,6 +1461,15 @@
     void b.offsetWidth; // 重新開始動畫
     b.classList.add('now');
   }
+  // 互動頁揭開之後：進度條重頭跑一段，讓人把字看完
+  function restartBar(ms) {
+    const b = bars[cur];
+    if (!b || sealed()) return;
+    b.style.setProperty('--dur', `${reduced ? Math.min(ms, 3000) : ms}ms`);
+    b.classList.remove('now');
+    void b.offsetWidth;
+    b.classList.add('now');
+  }
   barsEl.addEventListener('animationend', (e) => {
     const b = e.target.parentElement;
     if (!b || !b.classList.contains('now') || sealed()) return;
@@ -1511,7 +1530,7 @@
   let down = null;
   let holdTimer = 0;
   stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button, a, .ix') || sealed()) return;
+    if (e.button !== 0 || e.target.closest('button, a, .ix:not(.done):not(.flipped)') || sealed()) return;
     down = { x: e.clientX, y: e.clientY };
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => { holding = true; syncPause(); }, 260);
