@@ -164,7 +164,7 @@
   // 自己上傳的照片存在 Google 試算表裡，src 是 photo:<id>，畫面做好之後再去拿（見 photoUrl）
   const imgAttr = (src) => (/^photo:[0-9a-f]{10}$/.test(src) ? `data-photo="${src.slice(6)}"` : `src="${esc(src)}" crossorigin="anonymous"`);
   const pic = (src, alt, mono, cls = 'ph') => (src
-    ? `<img class="${cls}${mono ? ' mono' : ''}" ${imgAttr(src)} alt="${esc(alt || '')}" decoding="async">`
+    ? `<img class="${cls}${mono === true ? ' mono' : mono ? ` ${mono}` : ''}" ${imgAttr(src)} alt="${esc(alt || '')}" decoding="async">`
     : '<i class="ph empty"></i>');
   // 一個字一個字印上去
   const inkLines = (lines, t0, cues, step = 120) => {
@@ -237,7 +237,7 @@
       };
     }
     if (lay === 'photo') {
-      const mono = p.color !== 'color';
+      const mono = p.color === 'color' ? '' : p.color === 'riso' ? 'riso' : 'mono';
       const { html, t } = inkLines(lines, 1300, cues, 110);
       const fs = fit(lines.join('\n'), 46, 300);
       const tStk = t + 400;
@@ -248,7 +248,7 @@
         end: tStk + 900,
         dur: tStk + 5600,
         html: `
-        <div class="cphw" data-f="img">${pic(p.src, p.alt, mono)}${mono ? '<i class="dots"></i>' : ''}<i class="shade"></i></div>
+        <div class="cphw" data-f="img">${pic(p.src, p.alt, mono)}${mono === 'mono' ? '<i class="dots"></i>' : ''}<i class="shade"></i></div>
         <div class="ctop a"><span>${esc(SITE.org)}</span><span class="d">${esc(SITE.year)}</span></div>
         <div class="cbody">
           ${sem.replace('class="sem a"', 'class="sem a"')}
@@ -399,7 +399,8 @@
   /* 4 照片 */
   const photo = (p) => {
     const lay = p.layout || 'top';
-    const mono = p.color !== 'color';
+    const mono = p.color === 'color' ? '' : p.color === 'riso' ? 'riso' : 'mono';
+    const dots = mono === 'mono';
     const imgs = arr(p.imgs).filter((x) => x && x.src);
     const value = has(p.value) ? toNum(p.value) : null;
     const num = isNum(value);
@@ -430,7 +431,7 @@
     const one = imgs[0] || {};
     let html;
     if (lay === 'full') {
-      html = `<div class="phw" data-f="img">${pic(one.src, one.alt, mono)}${mono ? '<i class="dots"></i>' : ''}<i class="shade"></i></div>${body}${cap}`;
+      html = `<div class="phw" data-f="img">${pic(one.src, one.alt, mono)}${dots ? '<i class="dots"></i>' : ''}<i class="shade"></i></div>${body}${cap}`;
     } else if (lay === 'frame') {
       html = `
         <div class="frame pf" data-f="img" style="--r:-2.5deg;--t:200ms"><i class="tape"></i><div class="fw">${pic(one.src, one.alt, mono)}</div></div>
@@ -442,7 +443,7 @@
         <div class="frame f2 pf" data-f="img" style="--r:4deg;--t:760ms"><i class="tape"></i><div class="fw">${pic(two.src, two.alt, mono)}</div></div>
         ${body}${cap}`;
     } else {
-      html = `<div class="phw" data-f="img">${pic(one.src, one.alt, mono)}${mono ? '<i class="dots"></i>' : ''}</div>${body}${cap}`;
+      html = `<div class="phw" data-f="img">${pic(one.src, one.alt, mono)}${dots ? '<i class="dots"></i>' : ''}</div>${body}${cap}`;
     }
     return { cues, end, dur: end + 4500, html };
   };
@@ -646,6 +647,256 @@
     };
   };
 
+  /* 9 收據：像便利商店的熱感紙，一條一條印出來 */
+  const receipt = (p) => {
+    const items = arr(p.items).filter((x) => x && has(x.text)).slice(0, 8);
+    const qtys = items.map((x) => toNum(x.date));
+    const allNum = items.length > 0 && qtys.every(isNum);
+    const total = allNum ? qtys.reduce((a, b) => a + b, 0) : items.length;
+    const cues = [[250, 'paper']];
+    let t = 700;
+    const rows = items.map((x, k) => {
+      cues.push([t, 'tick', { soft: true }]);
+      const h = `<li class="a" ${at(t, '--d:.35s')}><span class="no">${String(k + 1).padStart(2, '0')}</span><span class="it">${esc(x.text)}</span><i></i><b>${has(x.date) ? esc(x.date) : '✓'}</b></li>`;
+      t += 300;
+      return h;
+    }).join('');
+    const tSum = t + 200;
+    cues.push([tSum + 150, 'count', '.rc-sum .n', 700], [tSum + 900, 'pen', { len: 0.5 }]);
+    const tStamp = tSum + 1500;
+    cues.push([tStamp + 160, 'stamp', { big: true }], [tStamp + 160, 'shake', 0.7]);
+    // 下緣撕成鋸齒
+    const teeth = 22;
+    const zig = Array.from({ length: teeth * 2 + 1 }, (_, i) => `${(100 - (i / (teeth * 2)) * 100).toFixed(2)}% ${i % 2 ? 'calc(100% - 7px)' : '100%'}`).join(',');
+    return {
+      cues,
+      end: tStamp + 1200,
+      dur: tStamp + 5600,
+      html: `
+      <div class="pad">
+        <div class="rc pf" data-f="title" style="--r:-1.4deg;--t:300ms;clip-path:polygon(0 0,100% 0,${zig})">
+          <div class="rc-h a" ${at(450)}><b>${esc(SITE.org)} ${esc(SITE.term)}</b><span><span class="d">${esc(SITE.semester)}</span> 收據</span></div>
+          <p class="rc-t a" ${at(550)}>${br(p.title || `這學期跟${U.title || '您'}一起`)}</p>
+          <ul class="rc-rows" data-f="items">${rows}</ul>
+          <div class="rc-sum a" data-f="sumText" ${at(tSum)}><span>${esc(p.sumText || (allNum ? '合計' : '合計'))}</span><b><span class="n" data-to="${total}">${cnt(total)}</span>${esc(allNum ? (p.unit || '次') : '件')}</b></div>
+          <div class="rc-pay a" ${at(tSum + 700)}><span>應付</span><b>${esc(p.pay || '謝謝，再多也不夠')}</b></div>
+          <i class="rc-bar wipe" ${at(tSum + 900, '--d:.6s')}></i>
+          <p class="rc-f a" data-f="foot" ${at(tSum + 1100)}>${br(p.foot || `${esc(SITE.year)}.12　謝謝惠顧，下學期見`)}</p>
+          <div class="sticker s-hot rc-stamp" data-f="stamp" style="--r:-14deg;--t:${tStamp}ms">${br(p.stamp || '已收到\n心意')}</div>
+        </div>
+      </div>`,
+    };
+  };
+
+  /* 10 票根：一張入場券，打個洞就算入場 */
+  const ticket = (p) => {
+    const event = String(p.title || '這一學期').trim();
+    const lines = event.split('\n').filter(Boolean).slice(0, 2);
+    const fs = fit(lines.join('\n'), 36, 196);
+    const cues = [[300, 'slide']];
+    let t = 700;
+    const ttl = lines.map((l) => { const h = `<span class="a" ${at(t)}>${esc(l)}</span>`; cues.push([t + 60, 'ink']); t += 300; return h; }).join('<br>');
+    const tMeta = t + 150;
+    const tPunch = tMeta + 1100;
+    cues.push([tPunch, 'stamp', { big: true }], [tPunch, 'shake', 0.8], [tPunch + 500, 'peel'], [tPunch + 900, 'sparkle']);
+    const tNote = tPunch + 1200;
+    return {
+      cues,
+      end: tNote + 900,
+      dur: tNote + 5200,
+      html: `
+      <div class="pad">
+        <div class="kk a" ${at(250)}><span>${esc(p.kicker || '入場券')}</span></div>
+        <div class="tk pf" style="--r:-3deg;--t:300ms">
+          <div class="tk-main">
+            <p class="tk-org a" ${at(600)}>${esc(SITE.org)} ${esc(SITE.term)}　<span class="d">${esc(SITE.semester)}</span></p>
+            <h2 class="tk-t" data-f="title" style="font-size:${fs}px">${ttl}</h2>
+            <div class="tk-meta a" data-f="date" ${at(tMeta)}>
+              ${has(p.date) ? `<div><small>日期</small><span class="d">${esc(p.date)}</span></div>` : ''}
+              ${has(p.place) ? `<div><small>地點</small><span>${esc(p.place)}</span></div>` : ''}
+              <div><small>座位</small><span class="d">${esc(p.seat || '永久保留')}</span></div>
+            </div>
+          </div>
+          <div class="tk-stub">
+            <span class="tk-no d">NO.${esc(String(p.no || '27'))}</span>
+            <span class="tk-one">${esc(p.stub || '一位')}</span>
+            <i class="tk-hole" ${at(tPunch)}></i>
+          </div>
+          <div class="sticker s-hot tk-in" data-f="stamp" style="--r:-16deg;--t:${tPunch + 500}ms">${br(p.stamp || '已入場')}</div>
+        </div>
+        ${has(p.note) ? `<p class="tk-note a" data-f="note" ${at(tNote)}>${br(p.note)}</p>` : ''}
+      </div>`,
+    };
+  };
+
+  /* 11 集章卡：一起做過的事，一件蓋一個章 */
+  const stamps = (p) => {
+    const items = arr(p.items).filter((x) => x && has(x.text)).slice(0, 9);
+    const slots = Math.min(9, Math.max(toNum(p.slots) || 0, items.length, 6, Math.ceil(items.length / 3) * 3));
+    const full = items.length >= slots;
+    const cues = [];
+    let t = 800;
+    const cells = Array.from({ length: slots }, (_, k) => {
+      const x = items[k];
+      if (!x) return `<div class="sp"><span class="d">${k + 1}</span></div>`;
+      const text = String(x.text).trim();
+      const fsz = Math.min(17, Math.floor(62 / Math.max(2, [...text].length > 4 ? Math.ceil([...text].length / 2) : [...text].length)));
+      cues.push([t + 120, 'stamp', { soft: k % 3 !== 2 }], [t + 120, 'shake', 0.35]);
+      const h = `<div class="sp on" ${at(t, `--r:${((k * 7) % 11) - 5}deg`)}><b style="font-size:${fsz}px">${esc(text)}</b>${has(x.date) ? `<small class="d">${esc(x.date)}</small>` : ''}</div>`;
+      t += 430;
+      return h;
+    }).join('');
+    const tSum = t + 200;
+    cues.push([tSum + 100, 'count', '.sc-n .n', 600]);
+    const tStk = tSum + 900;
+    if (full) cues.push([tStk + 160, 'stamp', { big: true }], [tStk + 160, 'shake', 0.8], [tStk + 200, 'confetti', 'pop']);
+    else cues.push([tStk, 'chime']);
+    return {
+      cues,
+      end: tStk + 1100,
+      dur: tStk + 5400,
+      html: `
+      <div class="pad">
+        <div class="kk a" ${at(250)}><span>${esc(p.kicker || '集章卡')}</span></div>
+        <h2 class="sc-t a" data-f="title" ${at(400)}>${br(p.title || `${SITE.semester} 跟${U.title || '您'}一起的`)}</h2>
+        <div class="sc-grid" data-f="items">${cells}</div>
+        <div class="sc-foot">
+          <div class="sc-n a" ${at(tSum)}><span class="n" data-to="${items.length}">${cnt(items.length)}</span><span class="of d">／${slots}</span></div>
+          <p class="a" data-f="foot" ${at(tSum + 300)}>${br(p.foot || (full ? '集滿了。下學期再開一張。' : '還有空格，下學期繼續。'))}</p>
+        </div>
+        ${full ? `<div class="sticker s-hot sc-full" style="--r:14deg;--t:${tStk}ms">集滿</div>` : ''}
+      </div>`,
+    };
+  };
+
+  /* 12 月曆：這學期哪幾天有一起做事，一天一個圈 */
+  const calendar = (p) => {
+    const year = Number(SITE.year) || new Date().getFullYear();
+    const raw = String(p.dates || '').split(/[\n,，、;；\s]+/).map((s) => s.trim()).filter(Boolean);
+    const marks = new Map();
+    for (const s of raw) {
+      const m = s.match(/^(\d{1,2})\s*[./月]\s*(\d{1,2})\s*日?$/);
+      if (!m) continue;
+      const mo = Number(m[1]); const d = Number(m[2]);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+      if (!marks.has(mo)) marks.set(mo, new Set());
+      marks.get(mo).add(d);
+    }
+    const months = arr(p.months).map(Number).filter((m) => m >= 1 && m <= 12).slice(0, 4);
+    const show = months.length ? months : [9, 10, 11, 12];
+    const cues = [];
+    let t = 1000;
+    let n = 0;
+    const grids = show.map((mo, k) => {
+      const y = mo < 8 ? year + 1 : year; // 下學期的月份算隔年
+      const first = new Date(y, mo - 1, 1).getDay();
+      const days = new Date(y, mo, 0).getDate();
+      const set = marks.get(mo) || new Set();
+      const cells = [];
+      for (let i = 0; i < first; i++) cells.push('<i></i>');
+      for (let d = 1; d <= days; d++) {
+        if (set.has(d)) { n++; cues.push([t + 80, 'ink']); cells.push(`<i class="on" ${at(t)}>${d}</i>`); t += 170; }
+        else cells.push(`<i>${d}</i>`);
+      }
+      return `<div class="cm a" ${at(450 + k * 120)}><b class="d">${mo}<small>月</small></b><div class="cg">${cells.join('')}</div></div>`;
+    }).join('');
+    const tSum = t + 300;
+    cues.push([tSum + 150, 'count', '.cl-sum .n', 800], [tSum + 950, 'stamp'], [tSum + 950, 'shake', 0.5], [tSum + 950, 'burst', '.cl-sum .n', ['var(--fg)', 'var(--hi)']]);
+    return {
+      cues,
+      end: tSum + 1500,
+      dur: tSum + 5400,
+      html: `
+      <div class="pad">
+        <div class="kk a" ${at(250)}><span>${esc(p.kicker || `${SITE.semester} 行事曆`)}</span></div>
+        <h2 class="cl-t a" data-f="title" ${at(380)}>${br(p.title || '有一起做事的日子')}</h2>
+        <div class="cl-grid" data-f="dates">${grids}</div>
+        <div class="cl-sum a" ${at(tSum)}><span class="n" data-to="${n}">${cnt(n)}</span><p data-f="note">${br(p.note || '天\n圈起來的都是')}</p></div>
+      </div>`,
+    };
+  };
+
+  /* 13 關鍵字：幾個詞散著蓋上去，像傳單 */
+  const words = (p) => {
+    const ws = String(p.words || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 9);
+    // 九個固定位置（左、上、角度、最大字級），依序填
+    const SLOTS = [[0, 30, -4, 58], [118, 128, 3, 40], [8, 206, -2, 50], [146, 292, 5, 36], [0, 352, -6, 54], [126, 436, 2, 40], [18, 506, -3, 34], [176, 22, 7, 30], [186, 384, -9, 30]];
+    const cues = [];
+    let t = 600;
+    const html = ws.map((w, k) => {
+      const [x, y, r, max] = SLOTS[k];
+      const fs = Math.min(max, Math.floor(300 / Math.max(1, ems(w) * 1.08)));
+      const alt = k % 3 === 1;
+      cues.push([t + 120, 'stamp', { soft: alt }], [t + 120, 'shake', alt ? 0.25 : 0.45]);
+      const h = `<span class="wd${alt ? ' alt' : ''}" ${at(t, `left:${x}px;top:${y}px;--r:${r}deg;font-size:${fs}px`)}>${alt ? esc(w) : ov(esc(w))}</span>`;
+      t += 520;
+      return h;
+    }).join('');
+    const tEnd = t + 300;
+    cues.push([tEnd, 'chime']);
+    return {
+      cues,
+      end: tEnd + 900,
+      dur: tEnd + 5200,
+      html: `
+      <div class="pad">
+        <div class="kk a" ${at(250)}><span>${esc(p.kicker || `${SITE.semester}，${U.title || '您'}的關鍵字`)}</span></div>
+        <div class="wd-box" data-f="words">${html}</div>
+        ${has(p.note) ? `<p class="wd-note a" data-f="note" ${at(tEnd)}>${br(p.note)}</p>` : ''}
+      </div>`,
+    };
+  };
+
+  /* 14 刮刮樂：一句只給這位老師的話，蓋著，用手指刮開 */
+  const scratch = (p) => {
+    const hidden = String(p.text || '');
+    const fs = Math.max(17, Math.min(fitBlock(hidden || ' ', 30, 17, 236, 200, 1.45), fit(hidden || ' ', 30, 236)));
+    const cues = [[300, 'paper']];
+    return {
+      cues,
+      end: 1300,
+      dur: 16000,
+      ix: 'scratch',
+      html: `
+      <div class="pad">
+        <div class="kk a" ${at(250)}><span>${esc(p.kicker || '只給您的')}</span></div>
+        <h2 class="sr-t a" data-f="title" ${at(380)}>${br(p.title || '刮開有一句話')}</h2>
+        <div class="sr pf ix" data-f="text" style="--r:-2deg;--t:450ms">
+          <div class="sr-in"><p style="font-size:${fs}px">${br(hidden) || '<span class="dim">（還沒寫）</span>'}</p>${has(p.who) ? `<small data-f="who">${esc(p.who)}</small>` : ''}</div>
+          <canvas class="sr-cv" aria-hidden="true"></canvas>
+          <div class="sr-hint"><b>${esc(p.cover || '刮開看看')}</b><small>用手指或滑鼠刮</small></div>
+        </div>
+        ${has(p.note) ? `<p class="sr-note a" data-f="note" ${at(900)}>${br(p.note)}</p>` : ''}
+      </div>`,
+    };
+  };
+
+  /* 15 翻牌：一張卡，點一下翻到背面 */
+  const flip = (p) => {
+    const back = String(p.text || '');
+    const fs = Math.max(15, Math.min(fitBlock(back || ' ', 26, 15, 218, 230, 1.55), fit(back || ' ', 26, 218)));
+    const front = String(p.front || '翻過來');
+    const cues = [[300, 'paper']];
+    return {
+      cues,
+      end: 1300,
+      dur: 15000,
+      ix: 'flip',
+      html: `
+      <div class="pad">
+        <div class="kk a" ${at(250)}><span>${esc(p.kicker || `${SITE.semester}`)}</span></div>
+        <h2 class="fl-t a" data-f="title" ${at(380)}>${br(p.title || '背面有話')}</h2>
+        <div class="fl pf ix" data-f="text" style="--t:450ms">
+          <div class="fl-in">
+            <div class="fl-f"><span class="q d">?</span><b>${esc(front)}</b><small>點一下</small></div>
+            <div class="fl-b"><p style="font-size:${fs}px">${br(back) || '<span class="dim">（還沒寫）</span>'}</p>${has(p.who) ? `<small data-f="who">${esc(p.who)}</small>` : ''}</div>
+          </div>
+        </div>
+        ${has(p.note) ? `<p class="fl-note a" data-f="note" ${at(900)}>${br(p.note)}</p>` : ''}
+      </div>`,
+    };
+  };
+
   /* 8 信 */
   const letter = (p) => {
     const paras = arr(p.paras).filter(Boolean);
@@ -712,9 +963,9 @@
     };
   };
 
-  const BUILD = { intro, cover, number, quote, photo, list, card, text: textPage, letter };
-  const CLS = { intro: 'intro', cover: 'cover', number: 'story', quote: 'moment', photo: 'photo', list: 'list', card: 'card', text: 'txt', letter: 'letter' };
-  const DEF_TONE = { intro: 'ink', cover: 'paper', number: 'hot', quote: 'ink', photo: 'bulb', list: 'ink', card: 'paper', text: 'paper', letter: 'paper' };
+  const BUILD = { intro, cover, number, quote, photo, list, card, text: textPage, letter, receipt, ticket, stamps, calendar, words, scratch, flip };
+  const CLS = { intro: 'intro', cover: 'cover', number: 'story', quote: 'moment', photo: 'photo', list: 'list', card: 'card', text: 'txt', letter: 'letter', receipt: 'receipt', ticket: 'ticket', stamps: 'stamps', calendar: 'cal', words: 'words', scratch: 'scratch', flip: 'flip' };
+  const DEF_TONE = { intro: 'ink', cover: 'paper', number: 'hot', quote: 'ink', photo: 'bulb', list: 'ink', card: 'paper', text: 'paper', letter: 'paper', receipt: 'ink', ticket: 'bulb', stamps: 'paper', calendar: 'paper', words: 'hot', scratch: 'ink', flip: 'paper' };
   const TONES = ['paper', 'bulb', 'hot', 'ink'];
   const pages = problem
     ? [{ id: 'notice', type: 'notice', cls: 'cover notice t-paper', tone: 'light', ...notice(problem) }]
@@ -1004,6 +1255,112 @@
     later(1100, () => made.forEach((x) => x.remove()));
   }
   // 紙片：pop 從中間往上噴再落下，rain 從上面飄下來
+  /* ---------- 會互動的頁：刮刮樂、翻牌 ---------- */
+  let ixTimer = 0;
+  function initIx(el, page) {
+    clearTimeout(ixTimer);
+    if (!page.ix || el.dataset.ixDone) return;
+    if (page.ix === 'scratch') initScratch(el);
+    if (page.ix === 'flip') initFlip(el);
+  }
+  function initScratch(el) {
+    const box = el.querySelector('.sr');
+    const cv = el.querySelector('.sr-cv');
+    const hint = el.querySelector('.sr-hint');
+    if (!box || !cv || cv.dataset.ready) return;
+    cv.dataset.ready = '1';
+    const w = box.offsetWidth; const h = box.offsetHeight;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+    // 刮刮樂的銀漆：黃底、斜紋、一排排的小字
+    g.fillStyle = '#FFD23F';
+    g.fillRect(0, 0, w, h);
+    g.save();
+    g.globalAlpha = 0.16;
+    g.strokeStyle = '#14171C';
+    g.lineWidth = 7;
+    for (let x = -h; x < w + h; x += 22) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.stroke(); }
+    g.restore();
+    g.save();
+    g.globalAlpha = 0.22;
+    g.fillStyle = '#14171C';
+    g.font = `900 12px ${getComputedStyle(document.body).fontFamily}`;
+    for (let y = 18; y < h; y += 26) for (let x = ((y / 26) % 2) * 20 - 10; x < w; x += 54) g.fillText('刮開', x, y);
+    g.restore();
+    let scratched = 0;
+    let moves = 0;
+    let lastT = 0;
+    let done = false;
+    const total = w * h;
+    const reveal = (auto) => {
+      if (done) return;
+      done = true;
+      el.dataset.ixDone = '1';
+      clearTimeout(ixTimer);
+      box.classList.add('done');
+      if (auto) Sound.play('peel');
+      Sound.play('stamp', { big: true });
+      shake(0.6);
+      Sound.play('sparkle');
+      confetti('pop');
+    };
+    const measure = () => {
+      const d = g.getImageData(0, 0, cv.width, cv.height).data;
+      let clear = 0; let n = 0;
+      for (let i = 3; i < d.length; i += 4 * 9) { n++; if (d[i] < 40) clear++; }
+      scratched = clear / n;
+      if (scratched > 0.45) reveal(false);
+    };
+    const rub = (e) => {
+      const r = cv.getBoundingClientRect();
+      const x = ((e.clientX - r.left) / r.width) * w;
+      const y = ((e.clientY - r.top) / r.height) * h;
+      g.save();
+      g.globalCompositeOperation = 'destination-out';
+      g.beginPath();
+      g.arc(x, y, 20, 0, 6.3);
+      g.fill();
+      g.restore();
+      moves++;
+      const now = performance.now();
+      if (now - lastT > 140) { lastT = now; Sound.play('pen', { len: 0.14 }); }
+      if (moves % 10 === 0) measure();
+    };
+    let on = false;
+    cv.addEventListener('pointerdown', (e) => {
+      if (done) return;
+      on = true;
+      hint.classList.add('off');
+      clearTimeout(ixTimer);
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 無所謂 */ }
+      rub(e);
+      e.stopPropagation();
+    });
+    cv.addEventListener('pointermove', (e) => { if (on && !done) rub(e); });
+    const up = () => { if (on) { on = false; measure(); } };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    // 沒人刮，7 秒後自己揭開（自動翻頁才不會卡住）
+    ixTimer = setTimeout(() => { if (!done) { hint.classList.add('off'); reveal(true); } }, reduced ? 1200 : 7000);
+  }
+  function initFlip(el) {
+    const card = el.querySelector('.fl');
+    if (!card || card.dataset.ready) return;
+    card.dataset.ready = '1';
+    const turn = (auto) => {
+      if (card.classList.contains('flipped')) return;
+      card.classList.add('flipped');
+      el.dataset.ixDone = '1';
+      clearTimeout(ixTimer);
+      Sound.play('whoosh', { len: 0.5, vel: 0.2 });
+      later(520, () => { Sound.play('chime'); if (!auto) Sound.play('sparkle'); });
+    };
+    card.addEventListener('click', () => turn(false));
+    ixTimer = setTimeout(() => turn(true), reduced ? 1200 : 5000);
+  }
+
   function confetti(mode = 'pop') {
     if (reduced) return;
     const k = deck.getBoundingClientRect().width / W;
@@ -1127,6 +1484,7 @@
     }
     prepare(el);
     runCues(pages[k], el);
+    initIx(el, pages[k]);
     // 保險：動畫跑完就定格；萬一瀏覽器暫停了動畫（例如分頁在背景），內容也不會一直是透明的
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => {
@@ -1153,7 +1511,7 @@
   let down = null;
   let holdTimer = 0;
   stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button, a') || sealed()) return;
+    if (e.button !== 0 || e.target.closest('button, a, .ix') || sealed()) return;
     down = { x: e.clientX, y: e.clientY };
     clearTimeout(holdTimer);
     holdTimer = setTimeout(() => { holding = true; syncPause(); }, 260);
